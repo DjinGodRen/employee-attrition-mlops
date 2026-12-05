@@ -23,7 +23,6 @@ data:
 model:
   type: logistic_regression
   max_iter: 2000
-  learning_rate: 0.05
   regularization_c: 1.0
   class_weight: balanced
   minimum_f1: 0.30

@@ -60,7 +60,11 @@ def main() -> None:
         raise SystemExit("No 'employee-attrition' MLflow experiment was created.")
     runs = mlflow.search_runs(
         experiment_ids=[experiment.experiment_id],
-        filter_string=f"tags.sweep_id = '{sweep_id}' and attributes.status = 'FINISHED'",
+        filter_string=(
+            f"tags.sweep_id = '{sweep_id}' "
+            "and params.estimator_library = 'scikit-learn' "
+            "and attributes.status = 'FINISHED'"
+        ),
         order_by=["metrics.f1 DESC"],
         max_results=len(regularization_values),
     )

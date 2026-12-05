@@ -40,7 +40,6 @@ def build_model(
     frame: pd.DataFrame,
     target: str,
     max_iter: int = 2000,
-    learning_rate: float = 0.05,
     regularization_c: float = 1.0,
     class_weight: str | None = "balanced",
     random_state: int = 42,
@@ -49,7 +48,6 @@ def build_model(
         raise ValueError(f"Target column '{target}' is missing from training data.")
     return EmployeeAttritionModel(
         max_iter=max_iter,
-        learning_rate=learning_rate,
         regularization_c=regularization_c,
         class_weight=class_weight,
         random_state=random_state,
@@ -107,7 +105,6 @@ def main() -> None:
     if model_config["type"] != "logistic_regression":
         raise ValueError(f"Unsupported model type: {model_config['type']}")
     max_iter = model_config["max_iter"]
-    learning_rate = model_config["learning_rate"]
     regularization_c = (
         args.regularization_c
         if args.regularization_c is not None
@@ -122,7 +119,6 @@ def main() -> None:
         frame,
         target,
         max_iter=max_iter,
-        learning_rate=learning_rate,
         regularization_c=regularization_c,
         class_weight=class_weight,
         random_state=random_state,
@@ -145,8 +141,8 @@ def main() -> None:
         mlflow.log_params(
             {
                 "model_type": model_config["type"],
+                "estimator_library": "scikit-learn",
                 "max_iter": max_iter,
-                "learning_rate": learning_rate,
                 "regularization_c": regularization_c,
                 "class_weight": class_weight,
                 "random_state": random_state,

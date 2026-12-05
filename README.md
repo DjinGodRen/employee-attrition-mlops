@@ -1,6 +1,6 @@
 # Employee Attrition MLOps
 
-An end-to-end, reproducible employee attrition classification project with DVC-managed input data, a project-authored NumPy logistic-regression model and categorical encoder, MLflow experiment tracking, model and drift gates, and CI.
+An end-to-end, reproducible employee attrition classification project with DVC-managed input data, a scikit-learn `LogisticRegression` estimator, MLflow experiment tracking, model and drift gates, and CI.
 
 ## Setup
 
@@ -48,7 +48,7 @@ python src/monitor_drift.py
 
 ## Experiment tracking
 
-The editable implementation is in `src/model.py`. It contains the numeric imputer/scaler, categorical one-hot encoder, and L2-regularized logistic regression trained with gradient descent. Training saves its parameters and encoder state as UTF-8 JSON at `models/attrition_model.json`, and logs a custom MLflow pyfunc artifact to the local `mlruns/` store under the `employee-attrition` experiment. Inspect the MLflow runs with:
+The editable implementation and JSON persistence are in `src/model.py`; the classifier uses scikit-learn's `LogisticRegression` estimator. Training saves its estimator coefficients and encoder state as UTF-8 JSON at `models/attrition_model.json`, and logs a custom MLflow pyfunc artifact to the local `mlruns/` store under the `employee-attrition` experiment. Inspect the MLflow runs with:
 
 ```powershell
 mlflow ui --backend-store-uri ./mlruns

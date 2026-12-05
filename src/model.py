@@ -1,4 +1,4 @@
-"""Project-authored feature encoding and binary logistic regression."""
+"""Feature encoding with scikit-learn logistic regression and JSON persistence."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from sklearn.linear_model import LogisticRegression
 
 
 class FeatureEncoder:
@@ -115,33 +116,36 @@ class FeatureEncoder:
             raise ValueError("FeatureEncoder must be fitted before transforming data.")
 
 
-class LogisticRegressionClassifier:
-    """Binary logistic regression trained with L2-regularized gradient descent."""
+class LibraryLogisticRegression:
+    """JSON-serializable adapter around scikit-learn's LogisticRegression estimator."""
 
     def __init__(
         self,
         max_iter: int = 2000,
-        learning_rate: float = 0.05,
         regularization_c: float = 1.0,
         class_weight: str | None = "balanced",
         random_state: int = 42,
     ) -> None:
         if max_iter < 1:
             raise ValueError("max_iter must be positive.")
-        if learning_rate <= 0:
-            raise ValueError("learning_rate must be positive.")
         if regularization_c <= 0:
             raise ValueError("regularization_c must be positive.")
         if class_weight not in (None, "balanced"):
             raise ValueError("class_weight must be 'balanced' or None.")
 
         self.max_iter = max_iter
-        self.learning_rate = learning_rate
         self.regularization_c = regularization_c
         self.class_weight = class_weight
         self.random_state = random_state
+        self.estimator = LogisticRegression(
+            C=regularization_c,
+            class_weight=class_weight,
+            max_iter=max_iter,
+            random_state=random_state,
+            solver="lbfgs",
+        )
 
-    def fit(self, features: np.ndarray, labels: pd.Series | np.ndarray) -> LogisticRegressionClassifier:
+    def fit(self, features: np.ndarray, labels: pd.Series | np.ndarray) -> LibraryLogisticRegression:
         matrix = np.asarray(features, dtype=np.float64)
         normalized_labels = np.asarray(labels).astype(str)
         label_map = {"no": 0.0, "yes": 1.0}
@@ -149,54 +153,29 @@ class LogisticRegressionClassifier:
         if unknown:
             raise ValueError(f"Expected binary Yes/No labels, found: {unknown}")
 
-        targets = np.asarray([label_map[value.strip().lower()] for value in normalized_labels])
-        negative_count = int(np.sum(targets == 0))
-        positive_count = int(np.sum(targets == 1))
+        targets = np.asarray([value.strip().lower() for value in normalized_labels])
+        negative_count = int(np.sum(targets == "no"))
+        positive_count = int(np.sum(targets == "yes"))
         if negative_count == 0 or positive_count == 0:
             raise ValueError("Training labels must contain both Yes and No classes.")
 
-        sample_weights = np.ones(len(targets), dtype=np.float64)
-        if self.class_weight == "balanced":
-            sample_weights[targets == 0] = len(targets) / (2 * negative_count)
-            sample_weights[targets == 1] = len(targets) / (2 * positive_count)
-
-        design = np.column_stack([np.ones(len(matrix)), matrix])
-        rng = np.random.default_rng(self.random_state)
-        self.coefficients_ = rng.normal(0.0, 0.01, size=design.shape[1])
-        penalty = 1.0 / (self.regularization_c * len(targets))
-
-        for iteration in range(self.max_iter):
-            probabilities = self._sigmoid(design @ self.coefficients_)
-            gradient = design.T @ (sample_weights * (probabilities - targets)) / len(targets)
-            gradient[1:] += penalty * self.coefficients_[1:]
-            self.coefficients_ -= self.learning_rate * gradient
-            if np.max(np.abs(gradient)) < 1e-7:
-                break
-
-        self.iterations_ = iteration + 1
+        self.estimator.fit(matrix, normalized_labels)
+        self.iterations_ = int(self.estimator.n_iter_[0])
         self.feature_count_ = matrix.shape[1]
-        self.classes_ = np.asarray(["No", "Yes"])
         return self
 
     def predict_proba(self, features: np.ndarray) -> np.ndarray:
         self._check_fitted()
         matrix = np.asarray(features, dtype=np.float64)
-        design = np.column_stack([np.ones(len(matrix)), matrix])
-        positive_probability = self._sigmoid(design @ self.coefficients_)
-        return np.column_stack([1.0 - positive_probability, positive_probability])
+        return self.estimator.predict_proba(matrix)
 
     def predict(self, features: np.ndarray) -> np.ndarray:
-        probabilities = self.predict_proba(features)[:, 1]
-        return np.where(probabilities >= 0.5, "Yes", "No")
-
-    @staticmethod
-    def _sigmoid(values: np.ndarray) -> np.ndarray:
-        clipped = np.clip(values, -35.0, 35.0)
-        return 1.0 / (1.0 + np.exp(-clipped))
+        self._check_fitted()
+        return self.estimator.predict(np.asarray(features, dtype=np.float64))
 
     def _check_fitted(self) -> None:
-        if not hasattr(self, "coefficients_"):
-            raise ValueError("LogisticRegressionClassifier must be fitted before prediction.")
+        if not hasattr(self.estimator, "coef_"):
+            raise ValueError("LogisticRegression must be fitted before prediction.")
 
 
 class EmployeeAttritionModel:
@@ -205,20 +184,17 @@ class EmployeeAttritionModel:
     def __init__(
         self,
         max_iter: int = 2000,
-        learning_rate: float = 0.05,
         regularization_c: float = 1.0,
         class_weight: str | None = "balanced",
         random_state: int = 42,
     ) -> None:
         self.max_iter = max_iter
-        self.learning_rate = learning_rate
         self.regularization_c = regularization_c
         self.class_weight = class_weight
         self.random_state = random_state
         self.encoder = FeatureEncoder()
-        self.classifier = LogisticRegressionClassifier(
+        self.classifier = LibraryLogisticRegression(
             max_iter=max_iter,
-            learning_rate=learning_rate,
             regularization_c=regularization_c,
             class_weight=class_weight,
             random_state=random_state,
@@ -237,17 +213,19 @@ class EmployeeAttritionModel:
 
     def to_dict(self) -> dict[str, Any]:
         self.classifier._check_fitted()
+        estimator = self.classifier.estimator
         return {
-            "model_type": "employee_attrition_logistic_regression",
+            "model_type": "employee_attrition_sklearn_logistic_regression",
             "hyperparameters": {
                 "max_iter": self.max_iter,
-                "learning_rate": self.learning_rate,
                 "regularization_c": self.regularization_c,
                 "class_weight": self.class_weight,
                 "random_state": self.random_state,
             },
             "encoder": self.encoder.to_dict(),
-            "coefficients": self.classifier.coefficients_.tolist(),
+            "coefficients": estimator.coef_.tolist(),
+            "intercept": estimator.intercept_.tolist(),
+            "classes": estimator.classes_.tolist(),
             "iterations": self.classifier.iterations_,
         }
 
@@ -259,13 +237,17 @@ class EmployeeAttritionModel:
     @classmethod
     def load(cls, path: str | Path) -> EmployeeAttritionModel:
         state = json.loads(Path(path).read_text(encoding="utf-8"))
-        if state.get("model_type") != "employee_attrition_logistic_regression":
+        if state.get("model_type") != "employee_attrition_sklearn_logistic_regression":
             raise ValueError("Unsupported serialized model type.")
 
         model = cls(**state["hyperparameters"])
         model.encoder = FeatureEncoder.from_dict(state["encoder"])
-        model.classifier.coefficients_ = np.asarray(state["coefficients"], dtype=np.float64)
+        estimator = model.classifier.estimator
+        estimator.coef_ = np.asarray(state["coefficients"], dtype=np.float64)
+        estimator.intercept_ = np.asarray(state["intercept"], dtype=np.float64)
+        estimator.classes_ = np.asarray(state["classes"])
+        estimator.n_features_in_ = len(state["encoder"]["feature_names_out"])
+        estimator.n_iter_ = np.asarray([state["iterations"]], dtype=np.int32)
         model.classifier.iterations_ = state["iterations"]
         model.classifier.feature_count_ = len(state["encoder"]["feature_names_out"])
-        model.classifier.classes_ = np.asarray(["No", "Yes"])
         return model

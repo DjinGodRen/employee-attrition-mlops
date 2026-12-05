@@ -49,6 +49,7 @@ def main() -> None:
         experiment_ids=[experiment.experiment_id],
         filter_string=(
             "attributes.status = 'FINISHED' "
+            "and params.estimator_library = 'scikit-learn' "
             f"and params.data_version = '{data_version}'"
         ),
         order_by=[f"metrics.{args.metric} DESC"],
