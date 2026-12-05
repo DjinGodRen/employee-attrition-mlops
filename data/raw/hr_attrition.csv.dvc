@@ -1,0 +1,5 @@
+outs:
+- md5: 1d5e5e737671ca6832f1444b55397777
+  size: 1439
+  hash: md5
+  path: hr_attrition.csv

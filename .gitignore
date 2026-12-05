@@ -1,0 +1,17 @@
+# Local Python and test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Local data and generated outputs
+/data/raw/*.csv
+/data/processed/
+/models/
+/mlruns/
+
+# Editor and operating-system files
+.vscode/
+.DS_Store
+Thumbs.db

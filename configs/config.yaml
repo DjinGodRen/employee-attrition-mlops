@@ -1,0 +1,33 @@
+paths:
+  raw_data: data/raw/hr_attrition.csv
+  processed_dir: data/processed
+  train_data: data/processed/train.csv
+  test_data: data/processed/test.csv
+  model: models/attrition_model.joblib
+  reports_dir: reports
+  tracking_uri: mlruns
+
+data:
+  target: Attrition
+  test_size: 0.25
+  random_state: 42
+  missing_fraction: 0.02
+  drop_columns:
+    - EmployeeNumber
+    - EmployeeCount
+    - StandardHours
+    - Over18
+
+model:
+  type: logistic_regression
+  max_iter: 1000
+  regularization_c: 1.0
+  class_weight: balanced
+  minimum_f1: 0.30
+
+experiments:
+  regularization_c_values: [0.1, 0.3, 1.0, 3.0, 10.0]
+
+monitoring:
+  maximum_drifted_columns_share: 0.50
+  per_column_drift_threshold: 0.05

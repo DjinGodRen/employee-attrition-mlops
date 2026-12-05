@@ -1,0 +1,6 @@
+[core]
+    analytics = false
+    remote = local
+
+[remote "local"]
+    url = ../../employee-attrition-mlops-dvc-remote

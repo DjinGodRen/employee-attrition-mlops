@@ -1,0 +1,42 @@
+Age,Attrition,Department,MonthlyIncome,OverTime,YearsAtCompany
+24,No,Sales,2800,No,1
+25,No,Research & Development,3100,No,2
+26,Yes,Sales,2600,Yes,1
+27,No,Human Resources,3500,No,3
+28,No,Research & Development,3900,No,4
+29,Yes,Sales,2900,Yes,2
+30,No,Research & Development,4200,No,5
+31,No,Sales,4400,No,6
+32,Yes,Human Resources,3200,Yes,3
+33,No,Research & Development,4700,No,7
+34,No,Sales,5100,No,8
+35,Yes,Research & Development,3600,Yes,2
+36,No,Human Resources,5400,No,9
+37,No,Sales,5700,No,10
+38,Yes,Research & Development,3900,Yes,3
+39,No,Research & Development,6200,No,11
+40,No,Sales,6500,No,12
+41,Yes,Human Resources,4300,Yes,4
+42,No,Research & Development,7000,No,13
+43,No,Sales,7300,No,14
+44,Yes,Research & Development,4700,Yes,5
+45,No,Human Resources,7800,No,15
+46,No,Sales,8100,No,16
+47,Yes,Research & Development,5100,Yes,6
+48,No,Research & Development,8600,No,17
+49,No,Sales,8900,No,18
+50,Yes,Human Resources,5500,Yes,7
+51,No,Research & Development,9400,No,19
+52,No,Sales,9700,No,20
+53,Yes,Research & Development,5900,Yes,8
+54,No,Human Resources,10200,No,21
+55,No,Sales,10500,No,22
+56,Yes,Research & Development,6300,Yes,9
+57,No,Research & Development,11000,No,23
+58,No,Sales,11300,No,24
+59,Yes,Human Resources,6700,Yes,10
+60,No,Research & Development,11800,No,25
+61,No,Sales,12100,No,26
+62,Yes,Research & Development,7100,Yes,11
+63,No,Human Resources,12600,No,27
+64,No,Sales,12900,No,28
