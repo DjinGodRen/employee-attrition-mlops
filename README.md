@@ -1,6 +1,6 @@
 # Employee Attrition MLOps
 
-An end-to-end, reproducible employee attrition classification project with DVC-managed input data, a scikit-learn `LogisticRegression` estimator, MLflow experiment tracking, model and drift gates, and CI.
+An end-to-end, reproducible employee attrition classification project with DVC-managed input data, a scikit-learn-compatible handwritten gradient-descent estimator, a scikit-learn `LogisticRegression` baseline, MLflow experiment tracking, model and drift gates, and CI.
 
 ## Setup
 
@@ -20,7 +20,7 @@ dvc push
 git add .dvc/config data/raw/hr_attrition.csv.dvc
 ```
 
-Commit the DVC pointer, not the raw CSV. The initial `data/raw/hr_attrition.csv` is seeded from the committed sample fixture because the Kaggle export was not present when this scaffold was prepared; replace it with the full dataset and rerun `dvc add` before real model analysis. A clone can run `dvc pull` when the configured remote is available at the same local path. For collaborators or public CI runners, replace the local remote with shared DVC storage, push the data there, and commit the updated `.dvc/config`. The committed sample fixture keeps tests and CI independent of Kaggle access.
+Commit the DVC pointer, not the raw CSV. The current pointer references the full 1,470-row Kaggle dataset; the committed sample fixture is reserved for tests and CI. The configured DVC remote is local to this machine, so `dvc pull` from another clone will work only if the remote directory is shared at the same path. For portable access, configure shared DVC storage, push the dataset there, and commit the updated `.dvc/config`.
 
 ## Run the pipeline
 
@@ -48,13 +48,13 @@ python src/monitor_drift.py
 
 ## Experiment tracking
 
-The editable implementation and JSON persistence are in `src/model.py`; the classifier uses scikit-learn's `LogisticRegression` estimator. Training saves its estimator coefficients and encoder state as UTF-8 JSON at `models/attrition_model.json`, and logs a custom MLflow pyfunc artifact to the local `mlruns/` store under the `employee-attrition` experiment. Inspect the MLflow runs with:
+The editable implementation and JSON persistence are in `src/model.py`. The custom gradient-descent classifier implements scikit-learn's estimator API; the sweep also includes the built-in `LogisticRegression` estimator as a baseline. Training saves estimator coefficients and encoder state as UTF-8 JSON at `models/attrition_model.json`, and logs a custom MLflow pyfunc artifact to the local `mlruns/` store under the `employee-attrition` experiment. Inspect the MLflow runs with:
 
 ```powershell
 mlflow ui --backend-store-uri ./mlruns
 ```
 
-Each run logs configured hyperparameters, the DVC hash or supplied data-version label, validation F1, accuracy, precision, recall, the custom model, and a readable JSON copy. `src/run_experiments.py` runs five different regularization strengths, ranks only the current sweep by validation F1, and saves the best JSON model. `src/compare_experiments.py` queries MLflow with `mlflow.search_runs()`; use `--metric accuracy` to rank by accuracy instead. CI uploads its local `mlruns/` store as an Actions artifact.
+Each run logs configured hyperparameters, estimator type, the DVC hash or supplied data-version label, validation F1, accuracy, precision, recall, the model artifact, and a readable JSON copy. `src/run_experiments.py` evaluates five regularization strengths for both estimators, ranks only the current sweep by validation F1, and saves the best JSON model. `src/compare_experiments.py` queries MLflow with `mlflow.search_runs()`; use `--metric accuracy` to rank by accuracy instead. CI uploads its local `mlruns/` store as an Actions artifact.
 
 Run the test suite with:
 

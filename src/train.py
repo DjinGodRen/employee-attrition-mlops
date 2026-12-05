@@ -40,17 +40,23 @@ def build_model(
     frame: pd.DataFrame,
     target: str,
     max_iter: int = 2000,
+    learning_rate: float = 0.05,
     regularization_c: float = 1.0,
     class_weight: str | None = "balanced",
     random_state: int = 42,
+    estimator_type: str = "gradient_descent",
+    tolerance: float = 1e-7,
 ) -> EmployeeAttritionModel:
     if target not in frame.columns:
         raise ValueError(f"Target column '{target}' is missing from training data.")
     return EmployeeAttritionModel(
         max_iter=max_iter,
+        learning_rate=learning_rate,
         regularization_c=regularization_c,
         class_weight=class_weight,
         random_state=random_state,
+        estimator_type=estimator_type,
+        tolerance=tolerance,
     )
 
 
@@ -79,6 +85,11 @@ def main() -> None:
     parser.add_argument("--train", help="Training CSV; defaults to the configured path.")
     parser.add_argument("--validation", help="Validation CSV; defaults to the configured path.")
     parser.add_argument("--model", help="Output model file; defaults to the configured path.")
+    parser.add_argument(
+        "--estimator-type",
+        choices=["gradient_descent", "sklearn_logistic_regression"],
+        help="Override model.estimator_type.",
+    )
     parser.add_argument("--regularization-c", type=float, help="Override model.regularization_c.")
     parser.add_argument("--run-name", help="Optional MLflow run name.")
     parser.add_argument("--sweep-id", help="Tag this run as part of a hyperparameter sweep.")
@@ -105,6 +116,9 @@ def main() -> None:
     if model_config["type"] != "logistic_regression":
         raise ValueError(f"Unsupported model type: {model_config['type']}")
     max_iter = model_config["max_iter"]
+    learning_rate = model_config["learning_rate"]
+    tolerance = model_config["tolerance"]
+    estimator_type = args.estimator_type or model_config["estimator_type"]
     regularization_c = (
         args.regularization_c
         if args.regularization_c is not None
@@ -119,9 +133,12 @@ def main() -> None:
         frame,
         target,
         max_iter=max_iter,
+        learning_rate=learning_rate,
         regularization_c=regularization_c,
         class_weight=class_weight,
         random_state=random_state,
+        estimator_type=estimator_type,
+        tolerance=tolerance,
     )
     model.fit(frame.drop(columns=[target]), frame[target])
     predictions = model.predict(validation.drop(columns=[target]))
@@ -141,7 +158,13 @@ def main() -> None:
         mlflow.log_params(
             {
                 "model_type": model_config["type"],
-                "estimator_library": "scikit-learn",
+                "estimator_type": estimator_type,
+                "estimator_api": "scikit-learn",
+                "estimator_library": (
+                    "project-custom"
+                    if estimator_type == "gradient_descent"
+                    else "scikit-learn"
+                ),
                 "max_iter": max_iter,
                 "regularization_c": regularization_c,
                 "class_weight": class_weight,
@@ -152,6 +175,8 @@ def main() -> None:
                 "data_version": data_version,
             }
         )
+        if estimator_type == "gradient_descent":
+            mlflow.log_params({"learning_rate": learning_rate, "tolerance": tolerance})
         mlflow.log_metrics(validation_metrics)
         if args.sweep_id:
             mlflow.set_tag("sweep_id", args.sweep_id)

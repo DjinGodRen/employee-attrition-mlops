@@ -2,10 +2,12 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from sklearn.base import BaseEstimator, ClassifierMixin, clone
+from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 
 from src.evaluate import evaluate_predictions
-from src.model import EmployeeAttritionModel
+from src.model import EmployeeAttritionModel, GradientDescentLogisticRegression
 from src.train import build_model
 
 
@@ -48,3 +50,32 @@ def test_model_json_round_trip_preserves_predictions(fitted_sample_model, tmp_pa
     restored = EmployeeAttritionModel.load(model_path)
     assert serialized.lstrip().startswith("{")
     assert (restored.predict(test.drop(columns="Attrition")) == predictions).all()
+
+
+def test_custom_gradient_descent_uses_sklearn_estimator_api(fitted_sample_model):
+    model, _, _ = fitted_sample_model
+    assert isinstance(model.classifier, GradientDescentLogisticRegression)
+    assert isinstance(model.classifier, BaseEstimator)
+    assert isinstance(model.classifier, ClassifierMixin)
+    assert clone(model.classifier).get_params() == model.classifier.get_params()
+
+    library_model = build_model(
+        pd.read_csv(SAMPLE_PATH),
+        "Attrition",
+        estimator_type="sklearn_logistic_regression",
+    )
+    assert isinstance(library_model.classifier, LogisticRegression)
+
+
+def test_library_estimator_json_round_trip_preserves_predictions(tmp_path):
+    frame = pd.read_csv(SAMPLE_PATH)
+    features = frame.drop(columns="Attrition")
+    model = build_model(frame, "Attrition", estimator_type="sklearn_logistic_regression")
+    model.fit(features, frame["Attrition"])
+    model_path = tmp_path / "sklearn_attrition_model.json"
+    model.save(model_path)
+
+    restored = EmployeeAttritionModel.load(model_path)
+
+    assert isinstance(restored.classifier, LogisticRegression)
+    assert (restored.predict(features) == model.predict(features)).all()

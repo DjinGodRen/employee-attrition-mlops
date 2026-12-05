@@ -49,7 +49,7 @@ def main() -> None:
         experiment_ids=[experiment.experiment_id],
         filter_string=(
             "attributes.status = 'FINISHED' "
-            "and params.estimator_library = 'scikit-learn' "
+            "and params.estimator_api = 'scikit-learn' "
             f"and params.data_version = '{data_version}'"
         ),
         order_by=[f"metrics.{args.metric} DESC"],
@@ -62,7 +62,13 @@ def main() -> None:
         raise SystemExit(f"Metric '{args.metric}' was not logged for these runs.")
     columns = [
         column
-        for column in ["run_id", metric_column, "params.model_type", "params.regularization_c", "status"]
+        for column in [
+            "run_id",
+            metric_column,
+            "params.estimator_type",
+            "params.regularization_c",
+            "status",
+        ]
         if column in runs
     ]
     print(runs[columns].to_string(index=False))

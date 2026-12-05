@@ -22,12 +22,16 @@ data:
 
 model:
   type: logistic_regression
+  estimator_type: gradient_descent
   max_iter: 2000
+  learning_rate: 0.05
+  tolerance: 0.0000001
   regularization_c: 1.0
   class_weight: balanced
   minimum_f1: 0.30
 
 experiments:
+  estimator_types: [gradient_descent, sklearn_logistic_regression]
   regularization_c_values: [0.1, 0.3, 1.0, 3.0, 10.0]
 
 monitoring:
