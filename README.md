@@ -1,6 +1,6 @@
 # Employee Attrition MLOps
 
-An end-to-end, reproducible employee attrition classification project with DVC-managed input data, a scikit-learn training pipeline, MLflow experiment tracking, model and drift gates, and CI.
+An end-to-end, reproducible employee attrition classification project with DVC-managed input data, a project-authored NumPy logistic-regression model and categorical encoder, MLflow experiment tracking, model and drift gates, and CI.
 
 ## Setup
 
@@ -33,9 +33,11 @@ python src/compare_experiments.py
 python src/monitor_drift.py
 ```
 
-Preprocessing removes duplicate rows, validates and normalizes the target, injects a small reproducible amount of feature missingness, then creates train/test splits. The model pipeline imputes missing feature values using training data only. Evaluation writes `reports/metrics.json` and exits nonzero when F1 falls below `model.minimum_f1`. Drift monitoring writes `reports/drift_report.html` and enforces the configured drift-share gate.
+Preprocessing removes duplicate rows, validates and normalizes the target, injects a small reproducible amount of feature missingness, then creates stratified train/validation/test splits. The default 60/20/20 split of 1,470 rows produces 940 train, 236 validation, and 294 test rows (split rounding can shift one row between train and validation). Hyperparameter selection uses validation metrics only; `evaluate.py` evaluates the selected model once on the untouched test split. The model's imputation and scaling statistics are fit on training data only. Evaluation writes `reports/metrics.json` and exits nonzero when test F1 falls below `model.minimum_f1`. Drift monitoring writes `reports/drift_report.html` and enforces the configured drift-share gate.
 
 For a complete local run using only the committed fixture:
+
+The fixture is intentionally tiny and synthetic. Its metrics are only a CI smoke test; they are not a model-quality estimate. Use the full 1,470-row Kaggle CSV for training and generalization analysis.
 
 ```powershell
 python src/preprocess.py --input tests/fixtures/sample_hr_attrition.csv
@@ -46,13 +48,13 @@ python src/monitor_drift.py
 
 ## Experiment tracking
 
-Training logs parameters and the scikit-learn model to the local `mlruns/` store under the `employee-attrition` experiment. Inspect it with:
+The editable implementation is in `src/model.py`. It contains the numeric imputer/scaler, categorical one-hot encoder, and L2-regularized logistic regression trained with gradient descent. Training saves its parameters and encoder state as UTF-8 JSON at `models/attrition_model.json`, and logs a custom MLflow pyfunc artifact to the local `mlruns/` store under the `employee-attrition` experiment. Inspect the MLflow runs with:
 
 ```powershell
 mlflow ui --backend-store-uri ./mlruns
 ```
 
-Each run logs configured hyperparameters, the DVC hash or supplied data-version label, held-out F1, accuracy, precision, recall, and the scikit-learn model artifact. `src/run_experiments.py` runs five different regularization strengths, ranks them by held-out F1, and saves the best model. `src/compare_experiments.py` queries MLflow with `mlflow.search_runs()`; use `--metric accuracy` to rank by accuracy instead. CI uploads its local `mlruns/` store as an Actions artifact.
+Each run logs configured hyperparameters, the DVC hash or supplied data-version label, validation F1, accuracy, precision, recall, the custom model, and a readable JSON copy. `src/run_experiments.py` runs five different regularization strengths, ranks only the current sweep by validation F1, and saves the best JSON model. `src/compare_experiments.py` queries MLflow with `mlflow.search_runs()`; use `--metric accuracy` to rank by accuracy instead. CI uploads its local `mlruns/` store as an Actions artifact.
 
 Run the test suite with:
 
@@ -70,4 +72,4 @@ Paths, split settings, missingness, model hyperparameters, quality threshold, an
 - `tests/`: preprocessing, data validation, and model validation coverage.
 - `data/raw/`: local Kaggle input, tracked through DVC rather than Git.
 - `data/processed/`, `models/`, `mlruns/`: generated local artifacts excluded from Git.
-- `reports/`: generated evaluation metrics and drift HTML report, available for versioning.
+- `reports/`: generated local evaluation metrics and drift HTML report.

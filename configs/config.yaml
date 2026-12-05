@@ -2,14 +2,16 @@ paths:
   raw_data: data/raw/hr_attrition.csv
   processed_dir: data/processed
   train_data: data/processed/train.csv
+  validation_data: data/processed/validation.csv
   test_data: data/processed/test.csv
-  model: models/attrition_model.joblib
+  model: models/attrition_model.json
   reports_dir: reports
   tracking_uri: mlruns
 
 data:
   target: Attrition
-  test_size: 0.25
+  test_size: 0.20
+  validation_size: 0.20
   random_state: 42
   missing_fraction: 0.02
   drop_columns:
@@ -20,7 +22,8 @@ data:
 
 model:
   type: logistic_regression
-  max_iter: 1000
+  max_iter: 2000
+  learning_rate: 0.05
   regularization_c: 1.0
   class_weight: balanced
   minimum_f1: 0.30

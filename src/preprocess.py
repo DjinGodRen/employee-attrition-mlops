@@ -68,24 +68,42 @@ def inject_missing_values(
 def preprocess_data(
     frame: pd.DataFrame,
     target: str,
-    test_size: float = 0.25,
+    test_size: float = 0.20,
+    validation_size: float = 0.20,
     random_state: int = 42,
     missing_fraction: float = 0.02,
     drop_columns: tuple[str, ...] = (),
-) -> tuple[pd.DataFrame, pd.DataFrame]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     cleaned = validate_input_frame(frame, target)
     cleaned = cleaned.drop(columns=[column for column in drop_columns if column in cleaned.columns])
     if len(cleaned) < 4:
         raise ValueError("At least four valid rows are required to split the dataset.")
+    if not 0 < test_size < 1 or not 0 < validation_size < 1:
+        raise ValueError("test_size and validation_size must be between 0 and 1.")
     perturbed = inject_missing_values(cleaned, target, missing_fraction, random_state)
     stratify = perturbed[target] if perturbed[target].value_counts().min() >= 2 else None
-    train, test = train_test_split(
+    train_validation, test = train_test_split(
         perturbed,
         test_size=test_size,
         random_state=random_state,
         stratify=stratify,
     )
-    return train.reset_index(drop=True), test.reset_index(drop=True)
+    validation_stratify = (
+        train_validation[target]
+        if train_validation[target].value_counts().min() >= 2
+        else None
+    )
+    train, validation = train_test_split(
+        train_validation,
+        test_size=validation_size,
+        random_state=random_state,
+        stratify=validation_stratify,
+    )
+    return (
+        train.reset_index(drop=True),
+        validation.reset_index(drop=True),
+        test.reset_index(drop=True),
+    )
 
 
 def main() -> None:
@@ -105,18 +123,23 @@ def main() -> None:
 
     settings = config["data"]
     frame = pd.read_csv(input_path)
-    train, test = preprocess_data(
+    train, validation, test = preprocess_data(
         frame,
         target=settings["target"],
         test_size=settings["test_size"],
+        validation_size=settings["validation_size"],
         random_state=settings["random_state"],
         missing_fraction=settings["missing_fraction"],
         drop_columns=tuple(settings.get("drop_columns", [])),
     )
     output_dir.mkdir(parents=True, exist_ok=True)
     train.to_csv(output_dir / "train.csv", index=False)
+    validation.to_csv(output_dir / "validation.csv", index=False)
     test.to_csv(output_dir / "test.csv", index=False)
-    print(f"Wrote {len(train)} training and {len(test)} test rows to {output_dir}.")
+    print(
+        f"Wrote {len(train)} training, {len(validation)} validation, "
+        f"and {len(test)} test rows to {output_dir}."
+    )
 
 
 if __name__ == "__main__":

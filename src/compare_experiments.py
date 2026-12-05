@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,20 @@ def main() -> None:
         config: dict[str, Any] = yaml.safe_load(config_file)
     root = config_path.parent.parent
     tracking_uri = (root / config["paths"]["tracking_uri"]).resolve()
+    raw_data_path = config["paths"]["raw_data"]
+    pointer_path = root / f"{raw_data_path}.dvc"
+    if pointer_path.exists():
+        with pointer_path.open(encoding="utf-8") as pointer_file:
+            pointer = yaml.safe_load(pointer_file)
+        outputs = pointer.get("outs", [])
+        data_version = f"dvc-md5:{outputs[0]['md5']}" if outputs and outputs[0].get("md5") else "unavailable"
+    else:
+        raw_path = root / raw_data_path
+        data_version = (
+            f"sha256:{hashlib.sha256(raw_path.read_bytes()).hexdigest()}"
+            if raw_path.exists()
+            else "unavailable"
+        )
     mlflow.set_tracking_uri(tracking_uri.as_uri())
     experiment = mlflow.get_experiment_by_name("employee-attrition")
     if experiment is None:
@@ -32,7 +47,10 @@ def main() -> None:
 
     runs = mlflow.search_runs(
         experiment_ids=[experiment.experiment_id],
-        filter_string="attributes.status = 'FINISHED'",
+        filter_string=(
+            "attributes.status = 'FINISHED' "
+            f"and params.data_version = '{data_version}'"
+        ),
         order_by=[f"metrics.{args.metric} DESC"],
         max_results=args.limit,
     )

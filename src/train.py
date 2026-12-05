@@ -10,17 +10,24 @@ from typing import Any
 
 os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
 
-import joblib
 import mlflow
-import mlflow.sklearn
+import mlflow.pyfunc
 import pandas as pd
 import yaml
-from sklearn.compose import ColumnTransformer
-from sklearn.impute import SimpleImputer
-from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+if __package__:
+    from .model import EmployeeAttritionModel
+else:
+    from model import EmployeeAttritionModel
+
+
+class AttritionPyfuncModel(mlflow.pyfunc.PythonModel):
+    def __init__(self, model: EmployeeAttritionModel) -> None:
+        self.model = model
+
+    def predict(self, context: Any, model_input: pd.DataFrame, params: Any = None) -> Any:
+        return self.model.predict(model_input)
 
 
 def load_config(config_path: str | Path) -> tuple[dict[str, Any], Path]:
@@ -32,46 +39,20 @@ def load_config(config_path: str | Path) -> tuple[dict[str, Any], Path]:
 def build_model(
     frame: pd.DataFrame,
     target: str,
-    max_iter: int = 1000,
+    max_iter: int = 2000,
+    learning_rate: float = 0.05,
     regularization_c: float = 1.0,
     class_weight: str | None = "balanced",
     random_state: int = 42,
-) -> Pipeline:
-    features = frame.drop(columns=[target])
-    numeric = features.select_dtypes(include="number").columns.tolist()
-    categorical = features.select_dtypes(exclude="number").columns.tolist()
-    transformers = []
-    if numeric:
-        transformers.append(
-            ("numeric", Pipeline([("imputer", SimpleImputer(strategy="median")), ("scaler", StandardScaler())]), numeric)
-        )
-    if categorical:
-        transformers.append(
-            (
-                "categorical",
-                Pipeline(
-                    [
-                        ("imputer", SimpleImputer(strategy="most_frequent")),
-                        ("encoder", OneHotEncoder(handle_unknown="ignore")),
-                    ]
-                ),
-                categorical,
-            )
-        )
-    preprocessor = ColumnTransformer(transformers=transformers)
-    return Pipeline(
-        [
-            ("preprocessor", preprocessor),
-            (
-                "classifier",
-                LogisticRegression(
-                    C=regularization_c,
-                    max_iter=max_iter,
-                    class_weight=class_weight,
-                    random_state=random_state,
-                ),
-            ),
-        ]
+) -> EmployeeAttritionModel:
+    if target not in frame.columns:
+        raise ValueError(f"Target column '{target}' is missing from training data.")
+    return EmployeeAttritionModel(
+        max_iter=max_iter,
+        learning_rate=learning_rate,
+        regularization_c=regularization_c,
+        class_weight=class_weight,
+        random_state=random_state,
     )
 
 
@@ -98,21 +79,26 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/config.yaml")
     parser.add_argument("--train", help="Training CSV; defaults to the configured path.")
-    parser.add_argument("--test", help="Test CSV; defaults to the configured path.")
+    parser.add_argument("--validation", help="Validation CSV; defaults to the configured path.")
     parser.add_argument("--model", help="Output model file; defaults to the configured path.")
     parser.add_argument("--regularization-c", type=float, help="Override model.regularization_c.")
     parser.add_argument("--run-name", help="Optional MLflow run name.")
+    parser.add_argument("--sweep-id", help="Tag this run as part of a hyperparameter sweep.")
     parser.add_argument("--data-version", help="Data version label; defaults to the DVC hash when available.")
     args = parser.parse_args()
 
     config, root = load_config(args.config)
     train_path = Path(args.train) if args.train else root / config["paths"]["train_data"]
-    test_path = Path(args.test) if args.test else root / config["paths"]["test_data"]
+    validation_path = (
+        Path(args.validation)
+        if args.validation
+        else root / config["paths"]["validation_data"]
+    )
     model_path = Path(args.model) if args.model else root / config["paths"]["model"]
     if not train_path.is_absolute():
         train_path = root / train_path
-    if not test_path.is_absolute():
-        test_path = root / test_path
+    if not validation_path.is_absolute():
+        validation_path = root / validation_path
     if not model_path.is_absolute():
         model_path = root / model_path
 
@@ -121,6 +107,7 @@ def main() -> None:
     if model_config["type"] != "logistic_regression":
         raise ValueError(f"Unsupported model type: {model_config['type']}")
     max_iter = model_config["max_iter"]
+    learning_rate = model_config["learning_rate"]
     regularization_c = (
         args.regularization_c
         if args.regularization_c is not None
@@ -130,26 +117,27 @@ def main() -> None:
     random_state = config["data"]["random_state"]
     data_version = get_data_version(root, config["paths"]["raw_data"], args.data_version)
     frame = pd.read_csv(train_path)
-    test = pd.read_csv(test_path)
+    validation = pd.read_csv(validation_path)
     model = build_model(
         frame,
         target,
         max_iter=max_iter,
+        learning_rate=learning_rate,
         regularization_c=regularization_c,
         class_weight=class_weight,
         random_state=random_state,
     )
     model.fit(frame.drop(columns=[target]), frame[target])
-    predictions = model.predict(test.drop(columns=[target]))
-    test_metrics = {
-        "accuracy": float(accuracy_score(test[target], predictions)),
-        "f1": float(f1_score(test[target], predictions, pos_label="Yes", zero_division=0)),
-        "precision": float(precision_score(test[target], predictions, pos_label="Yes", zero_division=0)),
-        "recall": float(recall_score(test[target], predictions, pos_label="Yes", zero_division=0)),
+    predictions = model.predict(validation.drop(columns=[target]))
+    validation_metrics = {
+        "accuracy": float(accuracy_score(validation[target], predictions)),
+        "f1": float(f1_score(validation[target], predictions, pos_label="Yes", zero_division=0)),
+        "precision": float(precision_score(validation[target], predictions, pos_label="Yes", zero_division=0)),
+        "recall": float(recall_score(validation[target], predictions, pos_label="Yes", zero_division=0)),
     }
 
     model_path.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, model_path)
+    model.save(model_path)
     tracking_uri = (root / config["paths"]["tracking_uri"]).resolve()
     mlflow.set_tracking_uri(tracking_uri.as_uri())
     mlflow.set_experiment("employee-attrition")
@@ -158,6 +146,7 @@ def main() -> None:
             {
                 "model_type": model_config["type"],
                 "max_iter": max_iter,
+                "learning_rate": learning_rate,
                 "regularization_c": regularization_c,
                 "class_weight": class_weight,
                 "random_state": random_state,
@@ -167,15 +156,16 @@ def main() -> None:
                 "data_version": data_version,
             }
         )
-        mlflow.log_metrics(test_metrics)
-        mlflow.sklearn.log_model(
-            model,
+        mlflow.log_metrics(validation_metrics)
+        if args.sweep_id:
+            mlflow.set_tag("sweep_id", args.sweep_id)
+        mlflow.pyfunc.log_model(
             artifact_path="model",
-            serialization_format="cloudpickle",
+            python_model=AttritionPyfuncModel(model),
         )
-        mlflow.log_artifact(str(model_path), artifact_path="model_file")
+        mlflow.log_artifact(str(model_path), artifact_path="readable_model_json")
     print(f"Data version: {data_version}")
-    print(f"Held-out metrics: {test_metrics}")
+    print(f"Validation metrics: {validation_metrics}")
     print(f"Saved model to {model_path} and logged the run to {tracking_uri}.")
 
 

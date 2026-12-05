@@ -10,6 +10,8 @@ venv/
 /data/processed/
 /models/
 /mlruns/
+/reports/metrics.json
+/reports/drift_report.html
 
 # Editor and operating-system files
 .vscode/

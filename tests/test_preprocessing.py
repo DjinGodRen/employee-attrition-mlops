@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from src.preprocess import inject_missing_values, preprocess_data, validate_input_frame
+from src.model import FeatureEncoder
 from src.train import build_model
 
 
@@ -48,16 +49,22 @@ def test_missing_value_injection_is_deterministic_and_preserves_input(frame):
 
 
 def test_split_has_expected_sizes_and_keeps_target(frame):
-    train, test = preprocess_data(frame, "Attrition", test_size=0.25, missing_fraction=0)
-    assert len(train) + len(test) == len(frame)
+    train, validation, test = preprocess_data(
+        frame,
+        "Attrition",
+        test_size=0.25,
+        validation_size=0.25,
+        missing_fraction=0,
+    )
+    assert len(train) + len(validation) + len(test) == len(frame)
+    assert len(validation) == 3
     assert len(test) == 3
-    assert "Attrition" in train and "Attrition" in test
+    assert all("Attrition" in split for split in (train, validation, test))
 
 
 def test_model_pipeline_one_hot_encodes_categorical_features(frame):
-    model = build_model(frame, "Attrition")
-    preprocessor = model.named_steps["preprocessor"]
-    preprocessor.fit(frame.drop(columns="Attrition"))
-    feature_names = preprocessor.get_feature_names_out()
-    assert any("Department_R&D" in name for name in feature_names)
-    assert any("Department_Sales" in name for name in feature_names)
+    encoder = FeatureEncoder()
+    encoded = encoder.fit_transform(frame.drop(columns="Attrition"))
+    assert "Department==R&D" in encoder.feature_names_out_
+    assert "Department==Sales" in encoder.feature_names_out_
+    assert encoded.shape[1] == len(encoder.feature_names_out_)

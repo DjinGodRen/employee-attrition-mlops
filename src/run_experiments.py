@@ -4,16 +4,16 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 from typing import Any
 
 os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
 
-import joblib
 import mlflow
-import mlflow.sklearn
 import yaml
 
 
@@ -28,7 +28,11 @@ def main() -> None:
         config: dict[str, Any] = yaml.safe_load(config_file)
     root = config_path.parent.parent
     train_script = root / "src" / "train.py"
+    model_path = root / config["paths"]["model"]
     regularization_values = config["experiments"]["regularization_c_values"]
+    if len(regularization_values) != 5:
+        raise ValueError("Exactly five regularization values are required for the experiment sweep.")
+    sweep_id = uuid.uuid4().hex
 
     for regularization_c in regularization_values:
         command = [
@@ -40,6 +44,10 @@ def main() -> None:
             str(regularization_c),
             "--run-name",
             f"logistic-regression-c-{regularization_c:g}",
+            "--sweep-id",
+            sweep_id,
+            "--model",
+            str(model_path.with_name(f"{model_path.stem}_c_{regularization_c:g}{model_path.suffix}")),
         ]
         if args.data_version:
             command.extend(["--data-version", args.data_version])
@@ -52,20 +60,22 @@ def main() -> None:
         raise SystemExit("No 'employee-attrition' MLflow experiment was created.")
     runs = mlflow.search_runs(
         experiment_ids=[experiment.experiment_id],
-        filter_string="attributes.status = 'FINISHED'",
+        filter_string=f"tags.sweep_id = '{sweep_id}' and attributes.status = 'FINISHED'",
         order_by=["metrics.f1 DESC"],
-        max_results=5,
+        max_results=len(regularization_values),
     )
     if runs.empty or "metrics.f1" not in runs:
         raise SystemExit("The experiment runs did not log an F1 metric.")
 
     best_run = runs.iloc[0]
-    best_model = mlflow.sklearn.load_model(f"runs:/{best_run['run_id']}/model")
-    model_path = root / config["paths"]["model"]
+    best_c = float(best_run["params.regularization_c"])
+    best_model_path = model_path.with_name(f"{model_path.stem}_c_{best_c:g}{model_path.suffix}")
+    if not best_model_path.exists():
+        raise SystemExit(f"Could not find the JSON model for best regularization C={best_c:g}.")
     model_path.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(best_model, model_path)
+    shutil.copy2(best_model_path, model_path)
     print(
-        f"Best run {best_run['run_id']} achieved F1={best_run['metrics.f1']:.3f}; "
+        f"Best validation run {best_run['run_id']} achieved F1={best_run['metrics.f1']:.3f}; "
         f"saved its model to {model_path}."
     )
 

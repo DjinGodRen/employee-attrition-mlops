@@ -7,10 +7,14 @@ import json
 from pathlib import Path
 from typing import Any
 
-import joblib
 import pandas as pd
 import yaml
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
+
+if __package__:
+    from .model import EmployeeAttritionModel
+else:
+    from model import EmployeeAttritionModel
 
 
 def load_config(config_path: str | Path) -> tuple[dict[str, Any], Path]:
@@ -45,7 +49,7 @@ def main() -> None:
 
     target = config["data"]["target"]
     test = pd.read_csv(test_path)
-    model = joblib.load(model_path)
+    model = EmployeeAttritionModel.load(model_path)
     metrics = evaluate_predictions(test[target], model.predict(test.drop(columns=[target])))
     reports_dir = root / config["paths"]["reports_dir"]
     reports_dir.mkdir(parents=True, exist_ok=True)
