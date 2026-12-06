@@ -12,6 +12,10 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
+## GitHub Codespaces
+
+The Codespaces dev container installs only `requirements-test.txt` on creation, so the workspace and test suite start without pulling the full DVC, Evidently, and MLflow stack. To run training, experiment tracking, DVC commands, or drift monitoring, install the full pinned set with `python -m pip install -r requirements.txt`. For faster repeat launches, enable a Codespaces prebuild for the `main` branch in the repository's Codespaces settings.
+
 Place the Kaggle HR attrition CSV at `data/raw/hr_attrition.csv`. The expected target column is `Attrition` with `Yes` and `No` labels. Raw CSVs are excluded from Git. The repository configures a default local DVC remote at `../../employee-attrition-mlops-dvc-remote` relative to the project root:
 
 ```powershell

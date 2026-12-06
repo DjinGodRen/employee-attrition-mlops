@@ -10,8 +10,6 @@ from typing import Any
 
 os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
 
-import mlflow
-import mlflow.pyfunc
 import pandas as pd
 import yaml
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
@@ -20,14 +18,6 @@ if __package__:
     from .model import EmployeeAttritionModel
 else:
     from model import EmployeeAttritionModel
-
-
-class AttritionPyfuncModel(mlflow.pyfunc.PythonModel):
-    def __init__(self, model: EmployeeAttritionModel) -> None:
-        self.model = model
-
-    def predict(self, context: Any, model_input: pd.DataFrame, params: Any = None) -> Any:
-        return self.model.predict(model_input)
 
 
 def load_config(config_path: str | Path) -> tuple[dict[str, Any], Path]:
@@ -151,6 +141,16 @@ def main() -> None:
 
     model_path.parent.mkdir(parents=True, exist_ok=True)
     model.save(model_path)
+    import mlflow
+    import mlflow.pyfunc
+
+    class AttritionPyfuncModel(mlflow.pyfunc.PythonModel):
+        def __init__(self, fitted_model: EmployeeAttritionModel) -> None:
+            self.model = fitted_model
+
+        def predict(self, context: Any, model_input: pd.DataFrame, params: Any = None) -> Any:
+            return self.model.predict(model_input)
+
     tracking_uri = (root / config["paths"]["tracking_uri"]).resolve()
     mlflow.set_tracking_uri(tracking_uri.as_uri())
     mlflow.set_experiment("employee-attrition")
