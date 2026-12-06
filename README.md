@@ -22,7 +22,11 @@ Can employee attributes help identify groups that may benefit from voluntary ret
 
 ### Data and method
 
-The analysis uses the full 1,470-row IBM HR Analytics Attrition dataset. Stratified splits produce 940 training, 236 validation, and 294 test rows. Five regularization strengths are compared for both the handwritten gradient-descent estimator and scikit-learn's built-in estimator. Model selection uses validation F1; the test set is held out until the selected model is evaluated.
+The analysis uses the full 1,470-row IBM HR Analytics Attrition dataset. Stratified splits produce 940 training, 236 validation, and 294 test rows. Five regularization strengths are compared for both the custom gradient-descent estimator and scikit-learn's built-in estimator. Model selection uses validation F1; the test set is held out until the selected model is evaluated.
+
+### What “handwritten” means
+
+“Handwritten” describes how the estimator algorithm is implemented in `src/model.py`; it does not mean the model's coefficients or employee information are entered by hand. During `.fit()`, the estimator reads the training rows, calculates gradients, and learns its coefficients automatically. The scikit-learn-compatible API allows the custom estimator to be compared with the library's `LogisticRegression` baseline.
 
 ### Held-out test results
 
@@ -49,6 +53,12 @@ The model identifies about 70% of attrition cases in this test split, but precis
 This is a small, single-source observational dataset and one random holdout, not proof of performance across organizations or time. Associations are not causal explanations. Before any operational use, validate on recent data, evaluate subgroup performance and potential disparate impact, check calibration, and involve HR/legal stakeholders. Do not use the score as a basis for hiring, firing, compensation, promotion, or other adverse individual decisions.
 
 The comparison table is in `reports/experiment_comparison.csv`; it contains validation results for all ten estimator/configuration runs. Final test metrics are kept separately in `reports/metrics.json`.
+
+### Suggested next improvements
+
+- Configure shared DVC storage so reviewers can retrieve the full dataset from a fresh clone.
+- Repeat model selection with stratified cross-validation and report score variability, not only one validation split.
+- Assess calibration and subgroup performance, then validate any retention-support workflow with domain experts and affected stakeholders.
 
 ## Setup
 
