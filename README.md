@@ -54,7 +54,7 @@ The editable implementation and JSON persistence are in `src/model.py`. The cust
 mlflow ui --backend-store-uri ./mlruns
 ```
 
-Each run logs configured hyperparameters, estimator type, the DVC hash or supplied data-version label, validation F1, accuracy, precision, recall, the model artifact, and a readable JSON copy. `src/run_experiments.py` evaluates five regularization strengths for both estimators, ranks only the current sweep by validation F1, and saves the best JSON model. `src/compare_experiments.py` queries MLflow with `mlflow.search_runs()`; use `--metric accuracy` to rank by accuracy instead. CI uploads its local `mlruns/` store as an Actions artifact.
+Each run logs configured hyperparameters, estimator type, the DVC hash or supplied data-version label, validation F1, accuracy, precision, recall, the model artifact, and a readable JSON copy. `src/run_experiments.py` evaluates five regularization strengths for both estimators, ranks only the current sweep by validation F1, and saves the best JSON model. `src/compare_experiments.py` queries MLflow with `mlflow.search_runs()` and exports `reports/experiment_comparison.csv` with all matching validation runs; use `--metric accuracy` to rank the printed table by accuracy instead. The final untouched test metrics remain separate in `reports/metrics.json`. CI uploads its local `mlruns/` store as an Actions artifact.
 
 Run the test suite with:
 

@@ -6,6 +6,7 @@ paths:
   test_data: data/processed/test.csv
   model: models/attrition_model.json
   reports_dir: reports
+  experiment_comparison: reports/experiment_comparison.csv
   tracking_uri: mlruns
 
 data:

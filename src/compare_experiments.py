@@ -1,4 +1,4 @@
-"""Rank MLflow runs by a selected metric."""
+"""Export and rank matching MLflow runs by validation metric."""
 
 from __future__ import annotations
 
@@ -18,7 +18,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/config.yaml")
     parser.add_argument("--metric", default="f1")
-    parser.add_argument("--limit", type=int, default=10)
+    parser.add_argument("--limit", type=int, default=100)
+    parser.add_argument("--output", help="CSV output path; defaults to the configured report path.")
     args = parser.parse_args()
 
     config_path = Path(args.config).resolve()
@@ -60,18 +61,59 @@ def main() -> None:
     metric_column = f"metrics.{args.metric}"
     if metric_column not in runs:
         raise SystemExit(f"Metric '{args.metric}' was not logged for these runs.")
-    columns = [
+    output_columns = [
         column
         for column in [
             "run_id",
-            metric_column,
+            "tags.mlflow.runName",
+            "tags.sweep_id",
             "params.estimator_type",
+            "params.estimator_api",
             "params.regularization_c",
+            "params.max_iter",
+            "params.learning_rate",
+            "params.tolerance",
+            "params.class_weight",
+            "params.random_state",
+            "params.training_rows",
+            "params.feature_count",
+            "params.data_version",
+            "metrics.accuracy",
+            "metrics.precision",
+            "metrics.recall",
+            "metrics.f1",
             "status",
         ]
         if column in runs
     ]
-    print(runs[columns].to_string(index=False))
+    comparison = runs[output_columns].rename(
+        columns={
+            "tags.mlflow.runName": "run_name",
+            "tags.sweep_id": "sweep_id",
+            "params.estimator_type": "estimator_type",
+            "params.estimator_api": "estimator_api",
+            "params.regularization_c": "regularization_c",
+            "params.max_iter": "max_iter",
+            "params.learning_rate": "learning_rate",
+            "params.tolerance": "tolerance",
+            "params.class_weight": "class_weight",
+            "params.random_state": "random_state",
+            "params.training_rows": "training_rows",
+            "params.feature_count": "feature_count",
+            "params.data_version": "data_version",
+            "metrics.accuracy": "validation_accuracy",
+            "metrics.precision": "validation_precision",
+            "metrics.recall": "validation_recall",
+            "metrics.f1": "validation_f1",
+        }
+    )
+    output_path = Path(args.output) if args.output else root / config["paths"]["experiment_comparison"]
+    if not output_path.is_absolute():
+        output_path = root / output_path
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    comparison.to_csv(output_path, index=False)
+    print(comparison.to_string(index=False))
+    print(f"Exported {len(comparison)} runs to {output_path}.")
 
 
 if __name__ == "__main__":
