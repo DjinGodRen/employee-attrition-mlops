@@ -2,6 +2,18 @@
 
 An end-to-end, reproducible employee attrition classification project with DVC-managed input data, a scikit-learn-compatible handwritten gradient-descent estimator, a scikit-learn `LogisticRegression` baseline, MLflow experiment tracking, model and drift gates, and CI.
 
+## Architecture
+
+```mermaid
+flowchart LR
+	A["Kaggle CSV (DVC)"] --> B["Validate, clean, split"]
+	B --> C["Train 2 estimators × 5 C values"]
+	C --> D["Select by validation F1"]
+	D --> E["Evaluate once on held-out test"]
+	B --> F["Simulate production drift"]
+	F --> G["Evidently report and drift gate"]
+```
+
 ## Portfolio Summary
 
 ### Business question
@@ -22,6 +34,13 @@ The selected gradient-descent model (`C=10`) achieved:
 | Precision | 0.398 |
 | Recall | 0.702 |
 | F1 | 0.496 |
+
+Best validation-F1 comparison (the test split is not used for selection):
+
+| Estimator | Best `C` | Validation F1 |
+| --- | ---: | ---: |
+| Handwritten gradient descent | 3 and 10 (tie) | 0.504 |
+| scikit-learn `LogisticRegression` | 1 | 0.500 |
 
 The model identifies about 70% of attrition cases in this test split, but precision below 0.40 means many flagged cases did not attrit. It may be useful for evaluating aggregate, voluntary retention-support programs; these results do not justify decisions about individual employees.
 
