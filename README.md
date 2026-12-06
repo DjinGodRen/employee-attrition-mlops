@@ -2,6 +2,35 @@
 
 An end-to-end, reproducible employee attrition classification project with DVC-managed input data, a scikit-learn-compatible handwritten gradient-descent estimator, a scikit-learn `LogisticRegression` baseline, MLflow experiment tracking, model and drift gates, and CI.
 
+## Portfolio Summary
+
+### Business question
+
+Can employee attributes help identify groups that may benefit from voluntary retention support? This project builds and compares two logistic-regression estimators and demonstrates a reproducible path from data validation through monitoring.
+
+### Data and method
+
+The analysis uses the full 1,470-row IBM HR Analytics Attrition dataset. Stratified splits produce 940 training, 236 validation, and 294 test rows. Five regularization strengths are compared for both the handwritten gradient-descent estimator and scikit-learn's built-in estimator. Model selection uses validation F1; the test set is held out until the selected model is evaluated.
+
+### Held-out test results
+
+The selected gradient-descent model (`C=10`) achieved:
+
+| Metric | Test result |
+| --- | ---: |
+| Accuracy | 0.772 |
+| Precision | 0.398 |
+| Recall | 0.702 |
+| F1 | 0.496 |
+
+The model identifies about 70% of attrition cases in this test split, but precision below 0.40 means many flagged cases did not attrit. It may be useful for evaluating aggregate, voluntary retention-support programs; these results do not justify decisions about individual employees.
+
+### Limitations and responsible use
+
+This is a small, single-source observational dataset and one random holdout, not proof of performance across organizations or time. Associations are not causal explanations. Before any operational use, validate on recent data, evaluate subgroup performance and potential disparate impact, check calibration, and involve HR/legal stakeholders. Do not use the score as a basis for hiring, firing, compensation, promotion, or other adverse individual decisions.
+
+The comparison table is in `reports/experiment_comparison.csv`; it contains validation results for all ten estimator/configuration runs. Final test metrics are kept separately in `reports/metrics.json`.
+
 ## Setup
 
 Use Python 3.11. Create and activate a virtual environment, then install the pinned dependencies:

@@ -10,11 +10,11 @@ python src/monitor_drift.py
 
 ## 1. Which features showed drift and why?
 
-The default simulation shifts `Age` and `MonthlyIncome`, so those are the expected drift signals. Evidently reports the actual detected feature names; results can differ with the dataset size and statistical test. The attrition label is excluded because this check targets input-data drift. The default gate allows at most 50% of feature columns to be classified as drifted.
+The default simulation shifts `Age` and scales `MonthlyIncome`, so those are intentional drift signals. On the full 1,470-row dataset and current 60/20/20 split, Evidently also flagged `JobLevel`, `JobRole`, and `RelationshipSatisfaction`; the overall drift share was 0.167 (5 of 30 features), below the configured 0.50 gate. These additional flags can reflect natural differences between the training and simulated current samples. Results can vary with the split and statistical test. The attrition label is excluded because this check targets input-data drift.
 
 ## 2. Would this drift likely affect model performance?
 
-Potentially. Age and income influence the model's input space, so a sustained shift can change prediction behavior. The simulated shift does not establish that real-world performance has degraded; labeled production outcomes and evaluation metrics are needed to measure impact.
+Potentially. Shifts in age, income, and job attributes can change predictions. This simulated comparison is a monitoring demonstration, not evidence that real-world model performance has degraded; labeled production outcomes and evaluation metrics are required to measure impact.
 
 ## 3. What action is recommended?
 
